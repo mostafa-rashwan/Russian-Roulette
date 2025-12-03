@@ -3,6 +3,10 @@
 
 .data
 
+
+; ========= GAME VARS =========
+
+seed         dw 0
 tmpLine      db 260 dup(0)
 
 .code
@@ -91,6 +95,87 @@ CL1:
     pop ax
     ret
 ClearLineAt endp
+
+; =========================
+; RNG
+; =========================
+MixSeed proc
+    push ax
+    push bx
+    push cx
+    push dx
+
+    mov ah, 00h
+    int 1Ah
+    mov ax, dx
+    xor ax, cx
+
+    in  al, 40h
+    mov ah, al
+    in  al, 40h
+    xor ah, al
+
+    mov bx, seed
+    xor bx, ax
+    rol bx, 1
+    add bx, 0B400h
+    mov seed, bx
+
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+MixSeed endp
+
+WaitKey proc
+    mov ah, 00h
+    int 16h
+    push ax
+    call MixSeed
+    pop ax
+    push bx
+    mov bx, seed
+    xor bx, ax
+    rol bx, 1
+    mov seed, bx
+    pop bx
+    ret
+WaitKey endp
+
+InitRand proc
+    call MixSeed
+    call MixSeed
+    call MixSeed
+    ret
+InitRand endp
+
+Rand16 proc
+    push bx
+    push dx
+    mov ax, seed
+    mov bx, 25173
+    mul bx
+    add ax, 13849
+    mov seed, ax
+    pop dx
+    pop bx
+    ret
+Rand16 endp
+
+Rand1toN proc               ; BL=N, out AL=1..N
+    push bx
+    push dx
+    xor bh, bh
+    call Rand16
+    xor dx, dx
+    div bx
+    mov al, dl
+    inc al
+    pop dx
+    pop bx
+    ret
+Rand1toN endp
 ; =========================
 ; MAIN
 ; =========================
@@ -98,6 +183,7 @@ main proc
     mov ax, @data
     mov ds, ax
 
+    call InitRand
     mov ah, 4Ch
     int 21h
 
