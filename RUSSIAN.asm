@@ -3,10 +3,71 @@
 
 .data
 
+; ========= GUN (3 FRAMES) =========
+Art0 db '      _  ________           ',13,10
+     db '__  _| ||________|___/|___  ',13,10
+     db '\ \/    | _______|    ___|  ',13,10
+     db ' \/  ___| _______|____|     ',13,10
+     db ' /   |\\ \________|         ',13,10
+     db '|    \                      ',13,10
+     db '|     \                     ',13,10
+     db '|     |                     ',13,10
+     db '|_____|                     ',13,10,0
+
+Art1 db '      _  ________               ',13,10
+     db '__  _| ||________|___/|___      ',13,10
+     db '\ \/    | _______|    ___| ---- ',13,10
+     db ' \/  ___| _______|____|         ',13,10
+     db ' /   |\\ \________|             ',13,10
+     db '|    \                          ',13,10
+     db '|     \                         ',13,10
+     db '|     |                         ',13,10
+     db '|_____|                         ',13,10,0
+
+; >>> You can replace Art2 with your custom kill art <<<
+Art2 db '      _  ________                ',13,10
+     db '__  _| ||________|___/|___    __ ',13,10
+     db '\ \/    | _______|    ___| --|__|',13,10
+     db ' \/  ___| _______|____|          ',13,10
+     db ' /   |\\ \________|              ',13,10
+     db '|    \               _____       ',13,10
+     db '|     \             |     |      ',13,10
+     db '|     |             |BOOM!|      ',13,10
+     db '|_____|             |_____|      ',13,10,0
+
+framePtrs    dw 3 dup(0)     ; [0]=Art0, [2]=Art1, [4]=Art2
+artMaxW      db 0
+
+; ========= HEAD (2 FRAMES) padded to 9 lines =========
+HeadA db '    _____    ',13,10
+      db '   /     \   ',13,10
+      db '  |  O O  |  ',13,10
+      db '  |   ^   |  ',13,10
+      db '  |  ___  |  ',13,10
+      db '   \_____/   ',13,10
+      db '             ',13,10
+      db '             ',13,10
+      db '             ',13,10,0
+
+HeadD db '    _____    ',13,10
+      db '   /     \   ',13,10
+      db '  |  X X  |  ',13,10
+      db '  |   ^   |  ',13,10
+      db '  |  ___  |  ',13,10
+      db '   \_____/   ',13,10
+      db '             ',13,10
+      db '             ',13,10
+      db '             ',13,10,0
+
+userCol      db 2
+pcCol        db 40
 
 ; ========= GAME VARS =========
 
 seed         dw 0
+
+rfCol        db 0
+mirrorFlag   db 0
 tmpLine      db 260 dup(0)
 
 .code
@@ -176,6 +237,239 @@ Rand1toN proc               ; BL=N, out AL=1..N
     pop bx
     ret
 Rand1toN endp
+
+; =========================
+; WIDTH CALC (for clipping)
+; =========================
+CalcFrameWidth proc         ; SI=frame, AL=max line len
+    push bx
+    xor bl, bl
+    xor bh, bh
+CFW1:
+    mov al, [si]
+    cmp al, 0
+    je CFW_END
+    cmp al, 13
+    je CFW_NL
+    cmp al, 10
+    je CFW_NL
+    inc bh
+    inc si
+    jmp CFW1
+CFW_NL:
+    mov al, bh
+    cmp al, bl
+    jbe CFW_RST
+    mov bl, al
+CFW_RST:
+    xor bh, bh
+    cmp byte ptr [si], 13
+    jne CFW_SLF
+    inc si
+CFW_SLF:
+    cmp byte ptr [si], 10
+    jne CFW1
+    inc si
+    jmp CFW1
+CFW_END:
+    mov al, bh
+    cmp al, bl
+    jbe CFW_OUT
+    mov bl, al
+CFW_OUT:
+    mov al, bl
+    pop bx
+    ret
+CalcFrameWidth endp
+
+CalcArtMaxWidth proc
+    push si
+    mov artMaxW, 0
+
+    mov si, word ptr framePtrs[0]
+    call CalcFrameWidth
+    mov artMaxW, al
+
+    mov si, word ptr framePtrs[2]
+    call CalcFrameWidth
+    cmp al, artMaxW
+    jbe CAMW2
+    mov artMaxW, al
+CAMW2:
+    mov si, word ptr framePtrs[4]
+    call CalcFrameWidth
+    cmp al, artMaxW
+    jbe CAMW_DONE
+    mov artMaxW, al
+CAMW_DONE:
+    pop si
+    ret
+CalcArtMaxWidth endp
+
+; =========================
+; MIRROR
+; =========================
+MirrorChar proc
+    cmp al, '/'
+    jne M2
+    mov al, '\'
+    ret
+M2:
+    cmp al, '\'
+    jne M3
+    mov al, '/'
+M3:
+    ret
+MirrorChar endp
+
+; =========================
+; RenderFrame (clipped)
+; =========================
+RenderFrame proc            ; SI=frame, DH=row, DL=col, BH=mirror
+    push ax
+    push bx
+    push cx
+    push dx
+    push di
+    push si
+
+    mov rfCol, dl
+    mov mirrorFlag, bh
+
+RF_LINE:
+    mov al, [si]
+    cmp al, 0
+    jne RF_CONT
+    jmp RF_DONE
+RF_CONT:
+    mov di, offset tmpLine
+    xor cx, cx
+
+RF_COLLECT:
+    mov al, [si]
+    cmp al, 0
+    je RF_ENDCOL
+    cmp al, 13
+    je RF_ENDCOL
+    cmp al, 10
+    je RF_ENDCOL
+    mov [di], al
+    inc di
+    inc si
+    inc cx
+    jmp RF_COLLECT
+
+RF_ENDCOL:
+    mov byte ptr [di], 0
+
+    cmp byte ptr [si], 13
+    jne RF_SKLF
+    inc si
+RF_SKLF:
+    cmp byte ptr [si], 10
+    jne RF_PRE
+    inc si
+
+RF_PRE:
+    mov al, 80
+    sub al, rfCol
+    mov bl, al
+
+    mov al, artMaxW
+    cmp al, bl
+    jbe RF_WOK
+    mov al, bl
+RF_WOK:
+    xor ah, ah
+    mov bx, ax
+
+    mov dl, rfCol
+    push cx
+    mov cx, bx
+    call ClearLineAt
+    pop cx
+
+    mov dl, rfCol
+    call GotoXY
+
+    mov al, mirrorFlag
+    cmp al, 0
+    jne RF_M
+    jmp RF_N
+
+RF_M:
+    mov di, offset tmpLine
+    add di, cx
+RF_PAD:
+    cmp cx, bx
+    jae RF_PADOK
+    mov byte ptr [di], ' '
+    inc di
+    inc cx
+    jmp RF_PAD
+RF_PADOK:
+    mov byte ptr [di], 0
+
+    lea di, tmpLine
+    add di, bx
+    dec di
+    mov cx, bx
+RF_MLOOP:
+    mov al, [di]
+    call MirrorChar
+    mov ah, 0Eh
+    mov bh, 0
+    int 10h
+    dec di
+    loop RF_MLOOP
+    jmp RF_NEXT
+
+RF_N:
+    mov di, offset tmpLine
+    mov cx, bx
+RF_NLOOP:
+    cmp cx, 0
+    je RF_NEXT
+    mov al, [di]
+    cmp al, 0
+    je RF_NEXT
+    mov ah, 0Eh
+    mov bh, 0
+    int 10h
+    inc di
+    dec cx
+    jmp RF_NLOOP
+
+RF_NEXT:
+    inc dh
+    jmp RF_LINE
+
+RF_DONE:
+    pop si
+    pop di
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+RenderFrame endp
+
+LoadArt proc
+    mov word ptr framePtrs[0], offset Art0
+    mov word ptr framePtrs[2], offset Art1
+    mov word ptr framePtrs[4], offset Art2
+    call CalcArtMaxWidth
+
+    mov al, 78
+    sub al, artMaxW
+    cmp al, 20
+    jae LA_OK
+    mov al, 20
+LA_OK:
+    mov pcCol, al
+    ret
+LoadArt endp
+
 ; =========================
 ; MAIN
 ; =========================
@@ -184,6 +478,7 @@ main proc
     mov ds, ax
 
     call InitRand
+    call LoadArt
     mov ah, 4Ch
     int 21h
 
