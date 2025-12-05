@@ -68,6 +68,29 @@ seed         dw 0
 
 rfCol        db 0
 mirrorFlag   db 0
+
+; ========= TUTORIAL =========
+TutLogo db 13,10
+        db '  ____  _   _ ____ ____ ___    _    _   _ ',13,10
+        db ' |  _ \| | | / ___/ ___|_ _|  / \  | \ | |',13,10
+        db ' | |_) | | | \___ \___ \| |  / _ \ |  \| |',13,10
+        db ' |  _ <| |_| |___) |__) | | / ___ \| |\  |',13,10
+        db ' |_| \_\\___/|____/____/___/_/   \_\_| \_|',13,10
+        db '        R O U L E T T E',13,10,0
+
+TutC1   db 'Copyright-2025:',0
+TutC2   db 'Mostafa Rashwan',0
+TutC3   db 'Mostafa Safi',0
+
+Tut1    db 'Tutorial:',0
+Tut2    db '1) Press any key to roll the dice (2-4 shots).',0
+Tut3    db '2) Choose FIRST target:',0
+Tut4    db '   [1] SELF  (PC auto-shoots after a delay)',0
+Tut5    db '   [2] PC    (you shoot by pressing any key)',0
+Tut6    db '3) After the first choice, targets ALTERNATE each shot.',0
+Tut7    db '4) SAFE = click.  KILL = BOOM + dead head immediately.',0
+Tut8    db 'Press any key to start...',0
+
 tmpLine      db 260 dup(0)
 
 .code
@@ -454,6 +477,76 @@ RF_DONE:
     ret
 RenderFrame endp
 
+; =========================
+; TUTORIAL (shown once)
+; =========================
+ShowTutorial proc
+    call ClearScreen
+
+    mov dh, 1
+    mov dl, 0
+    mov si, offset TutLogo
+    call PrintZAt
+
+    mov dh, 8
+    mov dl, 2
+    mov si, offset TutC1
+    call PrintZAt
+
+    mov dh, 9
+    mov dl, 2
+    mov si, offset TutC2
+    call PrintZAt
+
+    mov dh, 10
+    mov dl, 2
+    mov si, offset TutC3
+    call PrintZAt
+
+    mov dh, 12
+    mov dl, 2
+    mov si, offset Tut1
+    call PrintZAt
+
+    mov dh, 13
+    mov dl, 2
+    mov si, offset Tut2
+    call PrintZAt
+
+    mov dh, 14
+    mov dl, 2
+    mov si, offset Tut3
+    call PrintZAt
+
+    mov dh, 15
+    mov dl, 2
+    mov si, offset Tut4
+    call PrintZAt
+
+    mov dh, 16
+    mov dl, 2
+    mov si, offset Tut5
+    call PrintZAt
+
+    mov dh, 17
+    mov dl, 2
+    mov si, offset Tut6
+    call PrintZAt
+
+    mov dh, 18
+    mov dl, 2
+    mov si, offset Tut7
+    call PrintZAt
+
+    mov dh, 20
+    mov dl, 2
+    mov si, offset Tut8
+    call PrintZAt
+
+    call WaitKey
+    ret
+ShowTutorial endp
+
 LoadArt proc
     mov word ptr framePtrs[0], offset Art0
     mov word ptr framePtrs[2], offset Art1
@@ -479,6 +572,9 @@ main proc
 
     call InitRand
     call LoadArt
+
+    ; Tutorial once at startup
+    call ShowTutorial
     mov ah, 4Ch
     int 21h
 
