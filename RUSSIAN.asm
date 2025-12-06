@@ -59,15 +59,42 @@ HeadD db '    _____    ',13,10
       db '             ',13,10
       db '             ',13,10,0
 
+; ========= UI POSITIONS =========
+HDR_ROW      equ 1
+HDR_COL      equ 2
+SCORE_ROW    equ 2
+SCORE_COL    equ 2
+DICE_ROW     equ 3
+DICE_COL     equ 2
+SPIN_ROW     equ 4
+SPIN_COL     equ 2
+
 userCol      db 2
 pcCol        db 40
 
 ; ========= GAME VARS =========
+roundCount   db 1
+playerScore  db 0
+pcScore      db 0
+
 
 seed         dw 0
 
 rfCol        db 0
 mirrorFlag   db 0
+
+
+; ========= UI STRINGS =========
+sTitle       db 'RUSSIAN ROULETTE (ONE GUN)',0
+sUser        db 'USER',0
+sPC          db 'PC',0
+sRoundTxt    db 'ROUND: ',0
+
+sScoreTxt1   db 'SCORE  USER:',0
+sScoreTxt2   db '  PC:',0
+
+sDice        db 'DICE : ',0
+
 
 ; ========= TUTORIAL =========
 TutLogo db 13,10
@@ -547,6 +574,80 @@ ShowTutorial proc
     ret
 ShowTutorial endp
 
+; =========================
+; UI (static)
+; =========================
+DrawStaticUI proc
+    call ClearScreen
+    mov dh, HDR_ROW
+    mov dl, HDR_COL
+    mov si, offset sTitle
+    call PrintZAt
+
+    mov dh, 5
+    mov dl, userCol
+    mov si, offset sUser
+    call PrintZAt
+
+    mov dh, 5
+    mov dl, pcCol
+    mov si, offset sPC
+    call PrintZAt
+
+    mov dh, SCORE_ROW
+    mov dl, SCORE_COL
+    mov si, offset sScoreTxt1
+    call PrintZAt
+
+    mov dh, SCORE_ROW
+    mov dl, SCORE_COL+14
+    mov si, offset sScoreTxt2
+    call PrintZAt
+
+    mov dh, DICE_ROW
+    mov dl, DICE_COL
+    mov si, offset sDice
+    call PrintZAt
+
+    mov dh, HDR_ROW
+    mov dl, 45
+    mov si, offset sRoundTxt
+    call PrintZAt
+    ret
+DrawStaticUI endp
+
+PrintDigitAt proc
+    push ax
+    push si
+    mov si, offset tmpLine
+    add al, '0'
+    mov [si], al
+    mov byte ptr [si+1], 0
+    mov si, offset tmpLine
+    call PrintZAt
+    pop si
+    pop ax
+    ret
+PrintDigitAt endp
+
+UpdateHeader proc
+    mov dh, SCORE_ROW
+    mov dl, SCORE_COL+12
+    mov al, playerScore
+    call PrintDigitAt
+
+    mov dh, SCORE_ROW
+    mov dl, SCORE_COL+20
+    mov al, pcScore
+    call PrintDigitAt
+
+    mov dh, HDR_ROW
+    mov dl, 52
+    mov al, roundCount
+    call PrintDigitAt
+    ret
+UpdateHeader endp
+
 LoadArt proc
     mov word ptr framePtrs[0], offset Art0
     mov word ptr framePtrs[2], offset Art1
@@ -575,6 +676,15 @@ main proc
 
     ; Tutorial once at startup
     call ShowTutorial
+
+GameStart:
+    call InitRand
+    mov roundCount, 1
+    mov playerScore, 0
+    mov pcScore, 0
+
+    call DrawStaticUI
+    call UpdateHeader
     mov ah, 4Ch
     int 21h
 
