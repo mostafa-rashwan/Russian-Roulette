@@ -69,6 +69,12 @@ DICE_COL     equ 2
 SPIN_ROW     equ 4
 SPIN_COL     equ 2
 
+USER_ROW     equ 6
+PC_ROW       equ 6
+
+LOG_ROW      equ 22
+LOG_COL      equ 2
+
 userCol      db 2
 pcCol        db 40
 
@@ -83,6 +89,7 @@ seed         dw 0
 rfCol        db 0
 mirrorFlag   db 0
 
+targetSel    db 1       ; 0=USER victim, 1=PC victim
 
 ; ========= UI STRINGS =========
 sTitle       db 'RUSSIAN ROULETTE (ONE GUN)',0
@@ -94,7 +101,10 @@ sScoreTxt1   db 'SCORE  USER:',0
 sScoreTxt2   db '  PC:',0
 
 sDice        db 'DICE : ',0
+sSpin        db 'Spinning chamber...',0
 
+
+sBoomHold    db 'Press any key to continue...',0
 
 ; ========= TUTORIAL =========
 TutLogo db 13,10
@@ -505,6 +515,42 @@ RF_DONE:
 RenderFrame endp
 
 ; =========================
+; LOG
+; =========================
+ClearLog proc
+    push cx
+    push dx
+    mov dh, LOG_ROW
+    mov dl, LOG_COL
+    mov cx, 78
+    call ClearLineAt
+    mov dh, LOG_ROW+1
+    mov dl, LOG_COL
+    mov cx, 78
+    call ClearLineAt
+    pop dx
+    pop cx
+    ret
+ClearLog endp
+
+LogMsg proc
+    call ClearLog
+    mov dh, LOG_ROW
+    mov dl, LOG_COL
+    call PrintZAt
+    ret
+LogMsg endp
+
+BoomHold proc
+    push si
+    mov si, offset sBoomHold
+    call LogMsg
+    pop si
+    call WaitKey
+    ret
+BoomHold endp
+
+; =========================
 ; TUTORIAL (shown once)
 ; =========================
 ShowTutorial proc
@@ -573,6 +619,122 @@ ShowTutorial proc
     call WaitKey
     ret
 ShowTutorial endp
+
+; =========================
+; DRAW HELPERS
+; =========================
+; ShowGun: AL=0/1/2, BL=side 0 user, 1 pc
+ShowGun proc
+    push si
+    cmp al, 0
+    je SG0
+    cmp al, 1
+    je SG1
+    mov si, word ptr framePtrs[4]
+    jmp SG_PTR
+SG0:
+    mov si, word ptr framePtrs[0]
+    jmp SG_PTR
+SG1:
+    mov si, word ptr framePtrs[2]
+SG_PTR:
+    cmp bl, 0
+    jne SG_PC
+    mov dh, USER_ROW
+    mov dl, userCol
+    mov bh, 0
+    call RenderFrame
+    jmp SG_DONE
+SG_PC:
+    mov dh, PC_ROW
+    mov dl, pcCol
+    mov bh, 1
+    call RenderFrame
+SG_DONE:
+    pop si
+    ret
+ShowGun endp
+
+; ShowHead: AL=0 alive, AL=1 dead, BL=side
+ShowHead proc
+    push si
+    cmp al, 0
+    jne SHD
+    mov si, offset HeadA
+    jmp SH_PTR
+SHD:
+    mov si, offset HeadD
+SH_PTR:
+    cmp bl, 0
+    jne SH_PC
+    mov dh, USER_ROW
+    mov dl, userCol
+    mov bh, 0
+    call RenderFrame
+    jmp SH_DONE
+SH_PC:
+    mov dh, PC_ROW
+    mov dl, pcCol
+    mov bh, 0
+    call RenderFrame
+SH_DONE:
+    pop si
+    ret
+ShowHead endp
+
+; victim = targetSel, holder = victim^1
+SetupShotView proc
+    push ax
+    push bx
+
+    mov bl, targetSel
+    xor bl, 1
+    mov al, 0
+    call ShowGun
+
+    mov bl, targetSel
+    mov al, 0
+    call ShowHead
+
+    pop bx
+    pop ax
+    ret
+SetupShotView endp
+
+ResetDefaultView proc
+    mov targetSel, 1
+    call SetupShotView
+    ret
+ResetDefaultView endp
+
+; Show "Spinning chamber..." 
+ShowSpin proc
+    push cx
+    push dx
+    push si
+
+    mov dh, SPIN_ROW
+    mov dl, SPIN_COL
+    mov cx, 78
+    call ClearLineAt
+
+    mov dh, SPIN_ROW
+    mov dl, SPIN_COL
+    mov si, offset sSpin
+    call PrintZAt
+
+    call DelayMed
+
+    mov dh, SPIN_ROW
+    mov dl, SPIN_COL
+    mov cx, 78
+    call ClearLineAt
+
+    pop si
+    pop dx
+    pop cx
+    ret
+ShowSpin endp
 
 ; =========================
 ; UI (static)
@@ -685,6 +847,9 @@ GameStart:
 
     call DrawStaticUI
     call UpdateHeader
+    call ClearLog
+    call ResetDefaultView
+
     mov ah, 4Ch
     int 21h
 
