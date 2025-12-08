@@ -83,8 +83,11 @@ roundCount   db 1
 playerScore  db 0
 pcScore      db 0
 
+bulletPos    db 1
+chPos        db 1
 
 seed         dw 0
+diceFinal    db 0
 
 rfCol        db 0
 mirrorFlag   db 0
@@ -810,6 +813,59 @@ UpdateHeader proc
     ret
 UpdateHeader endp
 
+; =========================
+; CHAMBER
+; =========================
+SetupRoundChamber proc
+    call MixSeed
+    mov bl, 6
+    call Rand1toN
+    mov bulletPos, al
+    mov bl, 6
+    call Rand1toN
+    mov chPos, al
+    ret
+SetupRoundChamber endp
+
+AdvanceChamber proc
+    mov al, chPos
+    inc al
+    cmp al, 7
+    jb AC_OK
+    mov al, 1
+AC_OK:
+    mov chPos, al
+    ret
+AdvanceChamber endp
+
+AnimateDice proc            ; AL final 2..4
+    push ax
+    push bx
+    push cx
+    push dx
+    call MixSeed
+    mov diceFinal, al
+    mov cx, 7
+AD_L:
+    mov bl, 3
+    call Rand1toN
+    inc al                 ; 2..4
+    mov dh, DICE_ROW
+    mov dl, DICE_COL+7
+    call PrintDigitAt
+    call DelaySmall
+    loop AD_L
+    mov al, diceFinal
+    mov dh, DICE_ROW
+    mov dl, DICE_COL+7
+    call PrintDigitAt
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+AnimateDice endp
+
 LoadArt proc
     mov word ptr framePtrs[0], offset Art0
     mov word ptr framePtrs[2], offset Art1
@@ -845,6 +901,8 @@ GameStart:
     mov playerScore, 0
     mov pcScore, 0
 
+NextRound:
+    call SetupRoundChamber
     call DrawStaticUI
     call UpdateHeader
     call ClearLog
