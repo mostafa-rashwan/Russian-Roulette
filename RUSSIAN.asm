@@ -104,8 +104,16 @@ sScoreTxt1   db 'SCORE  USER:',0
 sScoreTxt2   db '  PC:',0
 
 sDice        db 'DICE : ',0
+sPressRoll   db 'Press any key to ROLL dice (2-4)...',0
 sSpin        db 'Spinning chamber...',0
+sPickFirst   db 'Pick FIRST target: [1] SELF  [2] PC (then alternates)',0
 
+sShotPC      db 'SHOT -> PC (press any key)...',0
+sPCAutoShoot db 'PC shoots you...',0
+
+sSafe        db 'Result: SAFE (click)',0
+sBoomU       db 'Result: BOOM! PC is dead. USER wins round.',0
+sBoomP       db 'Result: BOOM! USER is dead. PC wins round.',0
 
 sBoomHold    db 'Press any key to continue...',0
 
@@ -866,6 +874,129 @@ AD_L:
     ret
 AnimateDice endp
 
+; =========================
+; GAMEPLAY
+; =========================
+UserPlaysOneDice proc        
+    call ResetDefaultView
+
+    mov si, offset sPressRoll
+    call LogMsg
+    call WaitKey
+
+    mov bl, 3
+    call Rand1toN
+    inc al                 ; 2..4
+    call AnimateDice
+    mov cl, al
+
+    ; Show spinning chamber 
+    call ShowSpin
+
+PickLoop:
+    mov si, offset sPickFirst
+    call LogMsg
+    call WaitKey
+    cmp al, '1'
+    je PickSelf
+    cmp al, '2'
+    je PickPC
+    jmp PickLoop
+PickSelf:
+    mov targetSel, 0
+    jmp StartShots
+PickPC:
+    mov targetSel, 1
+
+StartShots:
+    call SetupShotView
+
+ShotLoop:
+    cmp targetSel, 0
+    jne UserShootsPC
+
+    mov si, offset sPCAutoShoot
+    call LogMsg
+    call DelayBig
+    jmp DoFire
+
+UserShootsPC:
+    mov si, offset sShotPC
+    call LogMsg
+    call WaitKey
+
+DoFire:
+    mov bl, targetSel
+    xor bl, 1              ; holder = victim^1
+
+    mov al, 1              ; SAFE/SHOT frame on holder before check
+    call ShowGun
+    call MixSeed
+
+    mov al, chPos
+    cmp al, bulletPos
+    jne SafeShot
+
+    ; KILL: BOOM art on killer + dead head on victim immediately
+    mov al, 2
+    call ShowGun
+
+    mov bl, targetSel
+    mov al, 1
+    call ShowHead
+
+    cmp targetSel, 1
+    je PcDied
+
+UserDied:
+    mov si, offset sBoomP
+    call LogMsg
+    call BoomHold
+    mov al, 1              ; winner = PC
+    stc
+    ret
+
+PcDied:
+    mov si, offset sBoomU
+    call LogMsg
+    call BoomHold
+    mov al, 0              ; winner = USER
+    stc
+    ret
+
+SafeShot:
+    mov si, offset sSafe
+    call LogMsg
+    call AdvanceChamber
+    call DelaySmall
+
+    mov al, targetSel
+    xor al, 1
+    mov targetSel, al
+    call SetupShotView
+
+    ; ---- TASM-safe loop ----
+    dec cl
+    jnz SL_CONT
+    jmp ShotDone
+SL_CONT:
+    jmp ShotLoop
+
+ShotDone:
+    call ResetDefaultView
+    clc
+    ret
+UserPlaysOneDice endp
+
+PlayRound proc              ; AL=0 user wins, AL=1 pc wins
+PR_L:
+    call UserPlaysOneDice
+    jc PR_END
+    jmp PR_L
+PR_END:
+    ret
+PlayRound endp
+
 LoadArt proc
     mov word ptr framePtrs[0], offset Art0
     mov word ptr framePtrs[2], offset Art1
@@ -907,6 +1038,8 @@ NextRound:
     call UpdateHeader
     call ClearLog
     call ResetDefaultView
+
+    call PlayRound
 
     mov ah, 4Ch
     int 21h
