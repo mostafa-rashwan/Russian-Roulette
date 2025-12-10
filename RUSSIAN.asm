@@ -116,6 +116,7 @@ sBoomU       db 'Result: BOOM! PC is dead. USER wins round.',0
 sBoomP       db 'Result: BOOM! USER is dead. PC wins round.',0
 
 sBoomHold    db 'Press any key to continue...',0
+sPlayAgain   db 'Play again? (Y/N): ',0
 
 ; ========= TUTORIAL =========
 TutLogo db 13,10
@@ -138,6 +139,23 @@ Tut5    db '   [2] PC    (you shoot by pressing any key)',0
 Tut6    db '3) After the first choice, targets ALTERNATE each shot.',0
 Tut7    db '4) SAFE = click.  KILL = BOOM + dead head immediately.',0
 Tut8    db 'Press any key to start...',0
+
+; ========= END SCREENS (BIG ASCII) =========
+WinLogo db 13,10
+        db ' __   __  ___  _   _  __        __ ___ _   _ ',13,10
+        db ' \ \ / / / _ \| | | | \ \      / /|_ _| \ | |',13,10
+        db '  \ V / | | | | | | |  \ \ /\ / /  | ||  \| |',13,10
+        db '   | |  | |_| | |_| |   \ V  V /   | || |\  |',13,10
+        db '   |_|   \___/ \___/     \_/\_/   |___|_| \_|',13,10
+        db 13,10,0
+
+LoseLogo db 13,10
+         db '   ____    _    __  __ _____    ___  __     _  _____  ____   ',13,10
+         db '  / ___|  / \  |  \/  | ____|  / _ \ \ \   / /| ____||  _ \  ',13,10
+         db ' | |  _  / _ \ | |\/| |  _|   | | | | \ \ / / |  _|  | |_) | ',13,10
+         db ' | |_| |/ ___ \| |  | | |___  | |_| |  \ | /  | |___ |  _ <  ',13,10
+         db '  \____/_/   \_\_|  |_|_____|  \___/    \_/   |_____||_| \_\ ',13,10
+         db 13,10,0
 
 tmpLine      db 260 dup(0)
 
@@ -997,6 +1015,86 @@ PR_END:
     ret
 PlayRound endp
 
+; =========================
+; GAME OVER / AGAIN
+; =========================
+CheckGameOver proc
+    mov al, playerScore
+    cmp al, 2
+    je CGO_E
+    mov al, pcScore
+    cmp al, 2
+    je CGO_E
+    clc
+    ret
+CGO_E:
+    stc
+    ret
+CheckGameOver endp
+
+; End screen: big ASCII YOU WIN / GAME OVER
+ShowEndScreen proc
+    push si
+
+    call ClearScreen
+
+    ; If USER reached 2 => YOU WIN, else GAME OVER
+    mov al, playerScore
+    cmp al, 2
+    jne SES_LOSE
+
+    mov dh, 4
+    mov dl, 0
+    mov si, offset WinLogo
+    call PrintZAt
+    jmp SES_DONE
+
+SES_LOSE:
+    mov dh, 4
+    mov dl, 0
+    mov si, offset LoseLogo
+    call PrintZAt
+
+SES_DONE:
+    pop si
+    ret
+ShowEndScreen endp
+
+; Ask again under end screen (NOT using log)
+AskPlayAgainEnd proc
+APL_E:
+    push cx
+    push dx
+    push si
+
+    mov dh, 20
+    mov dl, 2
+    mov cx, 78
+    call ClearLineAt
+
+    mov dh, 20
+    mov dl, 2
+    mov si, offset sPlayAgain
+    call PrintZAt
+
+    call WaitKey
+
+    pop si
+    pop dx
+    pop cx
+
+    cmp al, 'Y'
+    je APL_OK
+    cmp al, 'y'
+    je APL_OK
+    cmp al, 'N'
+    je APL_OK
+    cmp al, 'n'
+    jne APL_E
+APL_OK:
+    ret
+AskPlayAgainEnd endp
+
 LoadArt proc
     mov word ptr framePtrs[0], offset Art0
     mov word ptr framePtrs[2], offset Art1
@@ -1041,9 +1139,38 @@ NextRound:
 
     call PlayRound
 
+AfterRound:
+    cmp al, 0
+    jne PCWon
+    inc playerScore
+    jmp CheckEnd
+PCWon:
+    inc pcScore
+
+CheckEnd:
+    call DrawStaticUI
+    call UpdateHeader
+    call ClearLog
+    call ResetDefaultView
+
+    call CheckGameOver
+    jnc ContinueGame
+
+    ; End screen: big YOU WIN / GAME OVER + play again under it
+    call ShowEndScreen
+    call AskPlayAgainEnd
+
+    cmp al, 'Y'
+    je GameStart
+    cmp al, 'y'
+    je GameStart
+
     mov ah, 4Ch
     int 21h
 
+ContinueGame:
+    inc roundCount
+    jmp NextRound
 main endp
 
 end main
