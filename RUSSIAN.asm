@@ -313,13 +313,14 @@ Rand16 proc
     ret
 Rand16 endp
 
+; The low bits of this generator repeat in short cycles, and the lowest one
+; simply alternates. So scale by N and keep the high word, not the remainder.
 Rand1toN proc               ; BL=N, out AL=1..N
     push bx
     push dx
     xor bh, bh
     call Rand16
-    xor dx, dx
-    div bx
+    mul bx
     mov al, dl
     inc al
     pop dx
