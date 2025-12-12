@@ -275,7 +275,17 @@ MixSeed proc
     ret
 MixSeed endp
 
-WaitKey proc
+; Drops keys pressed before the prompt, so a key hit during a pause cannot
+; answer a question the player has not seen yet.
+WaitKey proc                ; out AL=character
+WK_DROP:
+    mov ah, 01h
+    int 16h
+    jz WK_READ
+    mov ah, 00h
+    int 16h
+    jmp WK_DROP
+WK_READ:
     mov ah, 00h
     int 16h
     push ax
