@@ -75,6 +75,12 @@ PC_ROW       equ 6
 LOG_ROW      equ 22
 LOG_COL      equ 2
 
+; ========= PAUSES (BIOS clock ticks, 18 = 1 second) =========
+TICKS_DICE   equ 2
+TICKS_SPIN   equ 13
+TICKS_RESULT equ 18
+TICKS_PC     equ 28
+
 userCol      db 2
 pcCol        db 40
 
@@ -196,42 +202,33 @@ PrintZAt proc
     ret
 PrintZAt endp
 
-DelaySmall proc
+; Counts changes of the BIOS clock (about 18 per second), so the length does
+; not depend on the CPU speed and midnight needs no special case.
+WaitTicks proc              ; AL=ticks, at least 1
+    push ax
+    push bx
     push cx
     push dx
-    mov cx, 650
-DS1:
-    mov dx, 200
-DS2:
-    dec dx
-    jnz DS2
-    loop DS1
+    push si
+    mov bl, al
+    mov ah, 00h
+    int 1Ah
+    mov si, dx
+WT_POLL:
+    mov ah, 00h
+    int 1Ah
+    cmp dx, si
+    je WT_POLL
+    mov si, dx
+    dec bl
+    jnz WT_POLL
+    pop si
     pop dx
     pop cx
+    pop bx
+    pop ax
     ret
-DelaySmall endp
-
-; BIG delay for PC auto-shoot
-DelayBig proc
-    push cx
-    mov cx, 18
-DB_L:
-    call DelaySmall
-    loop DB_L
-    pop cx
-    ret
-DelayBig endp
-
-; Medium delay (used for spinning chamber)
-DelayMed proc
-    push cx
-    mov cx, 8
-DM_L:
-    call DelaySmall
-    loop DM_L
-    pop cx
-    ret
-DelayMed endp
+WaitTicks endp
 
 ClearLineAt proc
     push ax
@@ -753,7 +750,8 @@ ShowSpin proc
     mov si, offset sSpin
     call PrintZAt
 
-    call DelayMed
+    mov al, TICKS_SPIN
+    call WaitTicks
 
     mov dh, SPIN_ROW
     mov dl, SPIN_COL
@@ -880,7 +878,8 @@ AD_L:
     mov dh, DICE_ROW
     mov dl, DICE_COL+7
     call PrintDigitAt
-    call DelaySmall
+    mov al, TICKS_DICE
+    call WaitTicks
     loop AD_L
     mov al, diceFinal
     mov dh, DICE_ROW
@@ -936,7 +935,8 @@ ShotLoop:
 
     mov si, offset sPCAutoShoot
     call LogMsg
-    call DelayBig
+    mov al, TICKS_PC
+    call WaitTicks
     jmp DoFire
 
 UserShootsPC:
@@ -987,7 +987,8 @@ SafeShot:
     mov si, offset sSafe
     call LogMsg
     call AdvanceChamber
-    call DelaySmall
+    mov al, TICKS_RESULT
+    call WaitTicks
 
     mov al, targetSel
     xor al, 1
