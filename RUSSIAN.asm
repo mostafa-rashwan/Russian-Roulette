@@ -918,9 +918,6 @@ UserPlaysOneDice proc
     call AnimateDice
     mov cl, al
 
-    ; Show spinning chamber 
-    call ShowSpin
-
 PickLoop:
     mov si, offset sPickFirst
     call LogMsg
@@ -1148,6 +1145,7 @@ NextRound:
     call UpdateHeader
     call ClearLog
     call ResetDefaultView
+    call ShowSpin
 
     call PlayRound
 
