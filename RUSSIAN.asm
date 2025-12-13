@@ -1175,7 +1175,7 @@ CheckEnd:
     cmp al, 'y'
     je GameStart
 
-    mov ah, 4Ch
+    mov ax, 4C00h           ; exit code 0
     int 21h
 
 ContinueGame:
