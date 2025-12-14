@@ -24,7 +24,6 @@ Art1 db '      _  ________               ',13,10
      db '|     |                         ',13,10
      db '|_____|                         ',13,10,0
 
-; >>> You can replace Art2 with your custom kill art <<<
 Art2 db '      _  ________                ',13,10
      db '__  _| ||________|___/|___    __ ',13,10
      db '\ \/    | _______|    ___| --|__|',13,10
@@ -35,7 +34,7 @@ Art2 db '      _  ________                ',13,10
      db '|     |             |BOOM!|      ',13,10
      db '|_____|             |_____|      ',13,10,0
 
-framePtrs    dw 3 dup(0)     ; [0]=Art0, [2]=Art1, [4]=Art2
+framePtrs    dw offset Art0, offset Art1, offset Art2
 artMaxW      db 0
 
 ; ========= HEAD (2 FRAMES) padded to 9 lines =========
@@ -744,7 +743,6 @@ ResetDefaultView proc
     ret
 ResetDefaultView endp
 
-; Show "Spinning chamber..." 
 ShowSpin proc
     push cx
     push dx
@@ -1002,7 +1000,7 @@ SafeShot:
     mov targetSel, al
     call SetupShotView
 
-    ; ---- TASM-safe loop ----
+    ; ShotLoop is too far away for a conditional jump
     dec cl
     jnz SL_CONT
     jmp ShotDone
@@ -1104,10 +1102,8 @@ APL_OK:
     ret
 AskPlayAgainEnd endp
 
+; Places the PC side so that the widest gun frame ends near the right edge
 LoadArt proc
-    mov word ptr framePtrs[0], offset Art0
-    mov word ptr framePtrs[2], offset Art1
-    mov word ptr framePtrs[4], offset Art2
     call CalcArtMaxWidth
 
     mov al, 78
@@ -1149,7 +1145,6 @@ NextRound:
 
     call PlayRound
 
-AfterRound:
     cmp al, 0
     jne PCWon
     inc playerScore
@@ -1158,11 +1153,6 @@ PCWon:
     inc pcScore
 
 CheckEnd:
-    call DrawStaticUI
-    call UpdateHeader
-    call ClearLog
-    call ResetDefaultView
-
     call CheckGameOver
     jnc ContinueGame
 
