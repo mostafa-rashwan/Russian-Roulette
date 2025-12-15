@@ -41,16 +41,17 @@ You need [DOSBox](https://www.dosbox.com/) and a copy of TASM with TLINK. Neithe
    RUSSIAN.exe
    ```
 
-The pauses are counted loops, so their length depends on the speed of the CPU or the DOSBox `cycles` setting.
+The pauses follow the BIOS clock, so they last the same time at any CPU speed or DOSBox `cycles` setting.
 
 ## How to play
 
-1. Press any key to roll the dice. The result, 2 to 4, is the number of shots in this turn.
-2. Choose who is shot at first: yourself (`1`) or the computer (`2`).
-3. When the computer is the target, press any key to fire. When you are the target, the computer fires by itself after a short delay.
-4. After a safe shot, the target switches to the other side.
-5. If all the shots are safe, roll the dice again. The round goes on from the current chamber until the bullet is fired.
-6. The side that survives wins the round. The first to win two rounds wins the game.
+1. The chamber spins once at the start of each round.
+2. Press any key to roll the dice. The result, 2 to 4, is the number of shots in this turn.
+3. Choose who is shot at first: yourself (`1`) or the computer (`2`).
+4. When the computer is the target, press any key to fire. When you are the target, the computer fires by itself after a short delay.
+5. After a safe shot, the target switches to the other side.
+6. If all the shots are safe, roll the dice again. The round goes on from the current chamber until the bullet is fired.
+7. The side that survives wins the round. The first to win two rounds wins the game.
 
 | Key | Action |
 | --- | --- |
@@ -62,7 +63,8 @@ The pauses are counted loops, so their length depends on the speed of the CPU or
 ## How it works
 
 - **Chambers:** each round picks a random bullet position and a random starting chamber, both from 1 to 6. Every safe shot moves to the next chamber and wraps from 6 back to 1.
-- **Random numbers:** a linear congruential generator, seeded from the BIOS clock and the timer port (`40h`). Each key press is mixed into the seed too.
+- **Random numbers:** a linear congruential generator, seeded from the BIOS clock and the timer port (`40h`). Each key press is mixed into the seed too. The result is scaled from the high bits of the number, because the low bits of this kind of generator follow a short pattern.
+- **Pauses:** the game counts BIOS clock ticks, about 18 per second. Keys pressed during a pause are ignored.
 - **Drawing:** every frame is a plain string. The renderer cuts long lines at the screen edge. To mirror the gun, it prints each line backwards and swaps `/` with `\`.
 
 ## Project structure
